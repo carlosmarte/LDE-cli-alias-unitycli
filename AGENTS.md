@@ -24,8 +24,9 @@ Present the plan in one short message and wait for an explicit yes. State:
 1. The source: `https://raw.githubusercontent.com/carlosmarte/LDE-cli-alias-unitycli/main/unity.sh`,
    or the local checkout.
 2. The destination, and whether an existing file there will be overwritten.
-3. That a guarded `source` line will be appended to `~/.zshrc`, unless it already loads the
-   destination directly or through a loop over that directory.
+3. That the shared loader block (step 4) will be appended to `~/.zshrc`, unless it is already
+   there. It sources every `*.sh` file in the directory, not only `unity.sh`, so list any other
+   `*.sh` files already present.
 4. Any overlap with other alias files. Check with
    `grep -nE 'alias uc[a-z]*=|^uc[a-z]*\(\)' ~/.zshrc "$(dirname "$DEST")"/*.sh`. Whichever file is
    sourced last wins.
@@ -46,18 +47,47 @@ aliases from memory. The file should contain only comments, the `UNITY_CLI_BIN` 
 
 ### 4. Wire it into `~/.zshrc`
 
-Check with `grep -nE 'unity\.sh|cli-aliases' ~/.zshrc`. If the destination is not loaded yet, append
-(with the real path):
+All `LDE-cli-alias-*` repos share one loader block, which sources every `*.sh` file in
+`/Users/Shared/LDE/cli-aliases/`. First check what is already there:
 
 ```sh
-cat >> ~/.zshrc <<'ZSH'
+grep -nE 'unity\.sh|cli-aliases' ~/.zshrc
+```
 
-# LDE-cli-alias-unitycli aliases
-[ -f /Users/Shared/LDE/cli-aliases/unity.sh ] && source /Users/Shared/LDE/cli-aliases/unity.sh
+- **The loader, or another loop over that directory, is present:** do not add it again.
+- **A line sources only `unity.sh`:** with the loader, the file would load twice. Ask the user
+  whether to remove that line, and remove nothing else.
+- **No loader:** append it:
+
+```sh
+grep -qF '>>> LDE cli-aliases loader >>>' ~/.zshrc || cat >> ~/.zshrc <<'ZSH'
+
+# >>> LDE cli-aliases loader >>>
+# Sources every LDE-cli-alias-* file; (N) = no error when the folder is empty or missing
+for _lde_alias_file in /Users/Shared/LDE/cli-aliases/*.sh(N); do
+  source "$_lde_alias_file"
+done
+unset _lde_alias_file
+# <<< LDE cli-aliases loader <<<
 ZSH
 ```
 
-Append only. Do not rewrite other content or touch other shell files unless asked.
+**Warnings. Tell the user about any that apply:**
+
+- **Add it once.** Never add a second loader or a per-repo `source` line for this directory.
+- **Every `*.sh` file in the directory runs in every new terminal.** Name any file there that you
+  did not install, and do not make the directory writable by other users.
+- **Name clashes: the last file wins.** Files load in alphabetical order.
+- **Keep the files fast.** Commands that run while a file loads slow down every new terminal.
+- **zsh only.** `(N)` is a syntax error in bash. For `~/.bashrc`, use the bash version in
+  `README.md`.
+
+If the user chose a destination outside that directory, the loader will not find it. Append a
+guarded line for that file instead: `[ -f "/their/path/unity.sh" ] && source "/their/path/unity.sh"`.
+
+Append only, apart from an older line the user agreed to remove. Do not rewrite or reorder other
+content in `~/.zshrc`, and do not touch `~/.zprofile`, `~/.bashrc`, or any other shell file unless
+the user asks.
 
 ### 5. Check the prerequisites
 
@@ -77,8 +107,9 @@ and try `ucv` and `ucel`. To verify, run only shortcuts that read, never one fro
 
 ## Task: update or uninstall
 
-Confirm first. To update, repeat steps 3 and 6. To uninstall, remove the block added in step 4 and
-delete the destination file.
+Confirm first. To update, repeat steps 3 and 6. To uninstall, delete the
+destination file. Leave the loader in `~/.zshrc`, because other
+`LDE-cli-alias-*` files use it. Remove only a line that sources `unity.sh` by name, if there is one.
 
 ## Using the shortcuts as an agent
 

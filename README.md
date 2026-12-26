@@ -241,23 +241,61 @@ mkdir -p /Users/Shared/LDE/cli-aliases
 curl -fsSL https://raw.githubusercontent.com/carlosmarte/LDE-cli-alias-unitycli/main/unity.sh \
   -o /Users/Shared/LDE/cli-aliases/unity.sh
 
-# add once to ~/.zshrc
-cat >> ~/.zshrc <<'ZSH'
+# add the shared loader to ~/.zshrc, unless it is already there
+grep -qF '>>> LDE cli-aliases loader >>>' ~/.zshrc || cat >> ~/.zshrc <<'ZSH'
 
-# LDE-cli-alias-unitycli aliases
-[ -f /Users/Shared/LDE/cli-aliases/unity.sh ] && source /Users/Shared/LDE/cli-aliases/unity.sh
+# >>> LDE cli-aliases loader >>>
+# Sources every LDE-cli-alias-* file; (N) = no error when the folder is empty or missing
+for _lde_alias_file in /Users/Shared/LDE/cli-aliases/*.sh(N); do
+  source "$_lde_alias_file"
+done
+unset _lde_alias_file
+# <<< LDE cli-aliases loader <<<
 ZSH
 
 source ~/.zshrc
 ```
 
-Skip the `~/.zshrc` step if it already loads every `*.sh` file in that directory. Or source
-`unity.sh` straight from a checkout. For bash, use `~/.bashrc`.
+Or source `unity.sh` straight from a checkout.
+
+### The `~/.zshrc` loader
+
+One loader block in `~/.zshrc` serves every `LDE-cli-alias-*` repo. It sources each `*.sh` file in
+`/Users/Shared/LDE/cli-aliases/`, so adding another alias file needs no further `~/.zshrc` edit:
+
+```zsh
+# >>> LDE cli-aliases loader >>>
+# Sources every LDE-cli-alias-* file; (N) = no error when the folder is empty or missing
+for _lde_alias_file in /Users/Shared/LDE/cli-aliases/*.sh(N); do
+  source "$_lde_alias_file"
+done
+unset _lde_alias_file
+# <<< LDE cli-aliases loader <<<
+```
+
+> [!WARNING]
+> - **Add it once.** The block is shared by all `LDE-cli-alias-*` repos. Do not add one per repo.
+> - **Remove older single-file lines.** If `~/.zshrc` still has a line such as
+>   `[ -f /Users/Shared/LDE/cli-aliases/unity.sh ] && source ...`, delete it, or the file loads twice.
+> - **Every `*.sh` file in the folder runs in every new terminal.** Keep only files you trust there,
+>   and do not make the folder writable by other users. Other file types are ignored.
+> - **Name clashes: the last file wins.** Files load in alphabetical order, so if two define the
+>   same name, the later filename takes effect.
+> - **Keep the files fast.** A command that runs while a file loads, such as `$(brew --prefix)` or
+>   `eval "$(tool init)"`, slows down every new terminal. Put it inside a function instead.
+> - **zsh only.** `(N)` is a syntax error in bash. In `~/.bashrc`, use the version below.
+
+```bash
+for _lde_alias_file in /Users/Shared/LDE/cli-aliases/*.sh; do
+  if [ -f "$_lde_alias_file" ]; then source "$_lde_alias_file"; fi
+done
+unset _lde_alias_file
+```
 
 [`AGENTS.md`](AGENTS.md) has the same procedure for a coding agent, with a confirmation step.
 
 **Update:** re-run the `curl` command, then open a new shell.
-**Uninstall:** remove the `source` line from `~/.zshrc` and delete the file.
+**Uninstall:** delete the file. Leave the loader in `~/.zshrc`, because other `LDE-cli-alias-*` files use it.
 
 ## Verify
 
